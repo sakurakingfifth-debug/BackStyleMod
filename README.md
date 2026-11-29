@@ -65,6 +65,7 @@ export JAVA_HOME=/path/to/jbr      # 需要 JDK 17+，实测 JDK 25
 | `backstyle_pill_blur_on` | 背景模糊开关 | `1` |
 | `backstyle_pill_blur` | 模糊半径 px（30~80） | `30` |
 | `backstyle_pill_sidebar` | 长滑呼出侧边栏开关 | `1` |
+| `backstyle_pill_sidebar_full` | 完全滑出后再开始侧边栏计时 | `1` |
 | `backstyle_pill_sidebar_ms` | 长滑时长 ms（0 = 不呼出） | `5000` |
 | `backstyle_pill_sidebar_custom` | 是否使用手填时长（滑块置灰） | `0` |
 

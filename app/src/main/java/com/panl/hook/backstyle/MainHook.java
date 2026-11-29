@@ -63,6 +63,7 @@ public class MainHook implements IXposedHookLoadPackage {
     static final String KEY_BLUR = "backstyle_pill_blur";
     static final String KEY_BLUR_ON = "backstyle_pill_blur_on";
     static final String KEY_SIDEBAR = "backstyle_pill_sidebar";
+    static final String KEY_SIDEBAR_FULL = "backstyle_pill_sidebar_full";
     static final String KEY_INVERT = "backstyle_pill_invert";
     static final String KEY_HEIGHT = "backstyle_pill_height";
 
@@ -198,6 +199,8 @@ public class MainHook implements IXposedHookLoadPackage {
 
     // ---- 长按呼出智能侧边栏 ----
     private static boolean sSidebarOn = true;
+    private static boolean sSidebarFull = true;
+    private static volatile boolean sFullOut;
     private static long sSidebarHoldMs = SIDEBAR_HOLD_MS;
     /** 这一帧胶囊的几何，供定时器使用 */
     private static View sGeoView;
@@ -268,6 +271,7 @@ public class MainHook implements IXposedHookLoadPackage {
                     BLUR_MIN, BLUR_MAX);
             sInvert = clamp(android.provider.Settings.Global.getFloat(cr, KEY_INVERT, 1f), 0f, 1f);
             sSidebarOn = android.provider.Settings.Global.getFloat(cr, KEY_SIDEBAR, 1f) > 0.5f;
+            sSidebarFull = android.provider.Settings.Global.getFloat(cr, KEY_SIDEBAR_FULL, 1f) > 0.5f;
             float holdMs = android.provider.Settings.Global.getFloat(cr, KEY_SIDEBAR_MS, -1f);
             if (holdMs < 0f) {
                 // 没写过新键（老版本或没打开过设置页），按秒换算
@@ -413,10 +417,13 @@ public class MainHook implements IXposedHookLoadPackage {
                         if (action == android.view.MotionEvent.ACTION_DOWN) {
                             sTouchDown = true;
                             sSidebarOpen = false;      // 新手势，面板已经关了
+                            sFullOut = false;
+                            cancelSidebarTimer();
                         } else if (action == android.view.MotionEvent.ACTION_UP
                                 || action == android.view.MotionEvent.ACTION_CANCEL) {
                             sTouchDown = false;
                             sWasActive = false;      // 松手后旧状态作废
+                            sFullOut = false;
                             cancelSidebarTimer();
                         }
                     } catch (Throwable ignored) {
@@ -429,6 +436,7 @@ public class MainHook implements IXposedHookLoadPackage {
                 protected void afterHookedMethod(MethodHookParam p) {
                     sTouchDown = false;
                     sWasActive = false;
+                    sFullOut = false;
                     cancelSidebarTimer();
                 }
             };
@@ -630,8 +638,17 @@ public class MainHook implements IXposedHookLoadPackage {
      * `public final Path getPath() { return path; }`，会被 ART 内联进 onDraw，
      * 挂在上面的 hook 永远不回调。反射调用不受内联影响，拿到的是同一个 Path 对象。
      */
+    private static boolean isExiting(View v) {
+        try {
+            return XposedHelpers.getBooleanField(v, "exitAnimProcessing");
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     private static void suppressBlob(View v) {
         if (!canDrawPill(v)) return;   // 图标还没准备好就先不动系统的东西
+        refreshConfig(v);
 
         Object calc = XposedHelpers.callMethod(v, "getBezierCalculator");
         if (calc == null) return;
@@ -644,14 +661,39 @@ public class MainHook implements IXposedHookLoadPackage {
         sBlobW = sBlobBounds.width();
         if (sBlobW > 0f) {
             sLastBlobAt = android.os.SystemClock.uptimeMillis();
-            if (!sWasActive) {
+            boolean exiting = isExiting(v);
+            boolean newlyActive = !sWasActive;
+            if (newlyActive) {
                 sWasActive = true;
                 sPredictive = false;   // 新手势，先按普通返回处理
                 loggedBackdrop = false;
-                if (!sTouchHooked || sTouchDown) armSidebarTimer();
+                sFullOut = false;
+            }
+            boolean touchOk = !sTouchHooked || sTouchDown;
+            if (sSidebarFull) {
+                float density = v.getResources().getDisplayMetrics().density;
+                float fullPx = Math.max(1f, sFadeDp * density);
+                if (exiting || !touchOk) {
+                    if (sFullOut) {
+                        sFullOut = false;
+                        cancelSidebarTimer();
+                    }
+                } else if (!sFullOut) {
+                    if (sBlobW >= fullPx) {
+                        sFullOut = true;
+                        armSidebarTimer();
+                    }
+                } else if (sBlobW < fullPx * 0.92f) {
+                    // 完全滑出后又往边缘缩回，立刻取消计时，等再次完全滑出再重计
+                    sFullOut = false;
+                    cancelSidebarTimer();
+                }
+            } else if (newlyActive && touchOk && !exiting) {
+                armSidebarTimer();
             }
         } else {
             sWasActive = false;
+            sFullOut = false;
             cancelSidebarTimer();
         }
 
@@ -709,12 +751,7 @@ public class MainHook implements IXposedHookLoadPackage {
         // 打断/取消动画期间，系统每帧都会重算图标矩阵，我们算好的平移会被抹掉，
         // 结果胶囊和箭头分离（就是"偏移触摸区域"那个现象）。这段期间干脆不自己动坐标，
         // 老老实实跟着箭头走，至少两者永远同心。
-        boolean exiting;
-        try {
-            exiting = XposedHelpers.getBooleanField(v, "exitAnimProcessing");
-        } catch (Throwable t) {
-            exiting = false;
-        }
+        boolean exiting = isExiting(v);
 
         if (!exiting) {
             // 左右两侧都留出 INSET_DP 的缝：窗口是贴着屏幕边缘挂的，
@@ -1003,7 +1040,7 @@ public class MainHook implements IXposedHookLoadPackage {
     }
 
     private static void armSidebarTimer() {
-        if (!sSidebarOn) return;
+        if (!sSidebarOn || sSidebarOpen) return;
         // 0ms 是"不呼出"：否则每次起手都会立刻弹出侧边栏
         if (sSidebarHoldMs <= 0L) return;
         cancelSidebarTimer();
@@ -1025,6 +1062,7 @@ public class MainHook implements IXposedHookLoadPackage {
      */
     private static boolean holdStillActive() {
         if (!sWasActive) return false;
+        if (sSidebarFull && !sFullOut) return false;
         if (sTouchHooked) return sTouchDown;
         long now = android.os.SystemClock.uptimeMillis();
         return (now - sLastBlobAt) < 400L;

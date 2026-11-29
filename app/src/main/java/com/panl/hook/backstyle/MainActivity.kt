@@ -127,6 +127,7 @@ internal object Prefs {
     const val BLUR = "backstyle_pill_blur"
     const val BLUR_ON = "backstyle_pill_blur_on"
     const val SIDEBAR = "backstyle_pill_sidebar"
+    const val SIDEBAR_FULL = "backstyle_pill_sidebar_full"
     const val SIDEBAR_SEC = "backstyle_pill_sidebar_sec"
     const val SIDEBAR_MS = "backstyle_pill_sidebar_ms"
     const val SIDEBAR_CUSTOM = "backstyle_pill_sidebar_custom"
@@ -310,6 +311,7 @@ private fun CapsuleBody(
     }
     var blurOn by remember { mutableIntStateOf(Prefs.getInt(ctx, Prefs.BLUR_ON, 1)) }
     var sidebarOn by remember { mutableIntStateOf(Prefs.getInt(ctx, Prefs.SIDEBAR, 1)) }
+    var sidebarFull by remember { mutableIntStateOf(Prefs.getInt(ctx, Prefs.SIDEBAR_FULL, 1)) }
     // 长滑时长：毫秒。0 = 长按不呼出（纯粹用开关控制容易误触，留个明确的"关"）
     var sidebarMs by remember { mutableIntStateOf(Prefs.getSidebarMs(ctx)) }
     // 手填过具体数值后，滑块让位：置灰、不再吸附步长，避免把 1234 拖成 1250
@@ -419,6 +421,18 @@ private fun CapsuleBody(
                     Prefs.put(Prefs.SIDEBAR, sidebarOn)
                 },
                 showDivider = true
+            )
+            PuiSwitchRow(
+                icon = null,
+                title = stringResource(R.string.label_sidebar_full),
+                subtitle = stringResource(R.string.desc_sidebar_full),
+                checked = sidebarFull == 1,
+                onChange = {
+                    sidebarFull = if (it) 1 else 0
+                    Prefs.put(Prefs.SIDEBAR_FULL, sidebarFull)
+                },
+                showDivider = true,
+                enabled = sidebarOn == 1
             )
             AppSliderRow(
                 icon = null,

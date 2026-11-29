@@ -20,6 +20,8 @@
     <string name="group_gesture">ジェスチャー</string>
     <string name="label_sidebar">長いスワイプでスマートサイドバーを開く</string>
     <string name="desc_sidebar">戻るジェスチャーを長くドラッグしてスマートサイドバーを開きます</string>
+    <string name="label_sidebar_full">完全に引き出してから計測</string>
+    <string name="desc_sidebar_full">カプセルを完全に引き出したときだけ長押し計測を開始し、少しのスワイプでは反応しません</string>
     <string name="label_sidebar_time">長押し時間</string>
 
     <string name="group_action">操作</string>
