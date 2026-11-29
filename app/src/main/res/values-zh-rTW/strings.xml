@@ -20,6 +20,8 @@
     <string name="group_gesture">手勢</string>
     <string name="label_sidebar">長滑返回手勢呼出智慧側邊欄</string>
     <string name="desc_sidebar">持續拖曳返回手勢呼出智慧側邊欄</string>
+    <string name="label_sidebar_full">完全滑出後再計時</string>
+    <string name="desc_sidebar_full">僅在返回膠囊完全滑出時才開始長滑計時，微滑不觸發</string>
     <string name="label_sidebar_time">長滑時長</string>
 
     <string name="group_action">操作</string>

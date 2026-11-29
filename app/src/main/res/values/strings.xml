@@ -25,6 +25,8 @@
     <string name="group_gesture">手势</string>
     <string name="label_sidebar">长滑返回手势呼出智能侧边栏</string>
     <string name="desc_sidebar">持续拖动返回手势呼出智能侧边栏</string>
+    <string name="label_sidebar_full">完全滑出后再计时</string>
+    <string name="desc_sidebar_full">仅在返回胶囊完全滑出时才开始长滑计时，微滑不触发</string>
     <string name="label_sidebar_time">长滑时长</string>
 
     <!-- 操作 -->

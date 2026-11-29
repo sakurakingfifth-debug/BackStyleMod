@@ -20,6 +20,8 @@
     <string name="group_gesture">Gestures</string>
     <string name="label_sidebar">Open the smart sidebar with a long back swipe</string>
     <string name="desc_sidebar">Keep dragging the back gesture to open the smart sidebar</string>
+    <string name="label_sidebar_full">Wait until fully extended</string>
+    <string name="desc_sidebar_full">Start the timer only after the pill is fully pulled out; slight swipes will not trigger it</string>
     <string name="label_sidebar_time">Hold duration</string>
 
     <string name="group_action">Actions</string>
