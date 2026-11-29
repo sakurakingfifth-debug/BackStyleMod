@@ -616,6 +616,21 @@ public class MainHook implements IXposedHookLoadPackage {
         }
     }
 
+    /**
+     * 读取系统箭头画笔的透明度（0~1）。
+     * 系统在侧边栏返回/取消手势等状态下把箭头隐掉（iconPaint.alpha == 0）时，
+     * 胶囊也同步淡出，避免出现没有箭头的空胶囊；拿不到字段时退回 1f。
+     */
+    private static float iconAlpha(View v) {
+        try {
+            Paint ip = (Paint) XposedHelpers.getObjectField(v, "iconPaint");
+            if (ip == null) return 1f;
+            return clamp(ip.getAlpha() / 255f, 0f, 1f);
+        } catch (Throwable t) {
+            return 1f;
+        }
+    }
+
 
 
 
@@ -694,6 +709,7 @@ public class MainHook implements IXposedHookLoadPackage {
         } else {
             sWasActive = false;
             sFullOut = false;
+            sSidebarOpen = false;
             cancelSidebarTimer();
         }
 
@@ -740,6 +756,8 @@ public class MainHook implements IXposedHookLoadPackage {
         // 出现/消失：淡入淡出 + 从 0.78 放大到 1.0
         float anim = stepAnim(v);
         if (anim <= 0f) return;
+        float effAnim = anim * iconAlpha(v);
+        if (effAnim <= 0.001f) return;
         float grow = 0.78f + 0.22f * anim;
         h *= grow;
         w *= grow;
@@ -816,7 +834,7 @@ public class MainHook implements IXposedHookLoadPackage {
         int bg = BG_COLOR;
         sGeoBg = bg;
         sPaint.setColor(bg);
-        sPaint.setAlpha((int) (255f * sAlpha * anim));
+        sPaint.setAlpha((int) (255f * sAlpha * effAnim));
         applyIconTint(v);
 
         canvas.save();
@@ -829,7 +847,7 @@ public class MainHook implements IXposedHookLoadPackage {
         boolean blurred = false;
         if (useBlur) {
             canvas.clipPath(sPath);
-            blurred = drawBackdrop(v, canvas, cx, cy, w, h);
+            blurred = drawBackdrop(v, canvas, cx, cy, w, h, effAnim);
             canvas.restore();
             canvas.save();
         }
@@ -845,7 +863,7 @@ public class MainHook implements IXposedHookLoadPackage {
             sRimPaint.setStyle(Paint.Style.STROKE);
             sRimPaint.setStrokeWidth(stroke);
             sRimPaint.setColor(BORDER_COLOR);
-            sRimPaint.setAlpha((int) (255f * sAlpha * anim));
+            sRimPaint.setAlpha((int) (255f * sAlpha * effAnim));
             canvas.drawRoundRect(cx - w / 2f + half, cy - h / 2f + half,
                     cx + w / 2f - half, cy + h / 2f - half,
                     w / 2f - half, w / 2f - half, sRimPaint);
@@ -1358,7 +1376,8 @@ public class MainHook implements IXposedHookLoadPackage {
     }
 
     /** 把截屏里胶囊对应的那一块画到胶囊位置上（已经 clip 成胶囊形状）。 */
-    private static boolean drawBackdrop(View v, Canvas canvas, float cx, float cy, float w, float h) {
+    private static boolean drawBackdrop(View v, Canvas canvas, float cx, float cy, float w, float h,
+                                        float alpha) {
         Bitmap shot = sShot;
         if (shot == null || shot.isRecycled() || sShotScale <= 0f) return false;
         try {
@@ -1384,7 +1403,7 @@ public class MainHook implements IXposedHookLoadPackage {
 
             sBlurPaint.setFilterBitmap(true);
             sBlurPaint.setAntiAlias(true);
-            sBlurPaint.setAlpha((int) (255 * sAnim));
+            sBlurPaint.setAlpha((int) (255 * alpha));
             canvas.drawBitmap(shot, src, dst, sBlurPaint);
             if (!loggedBackdrop) {
                 loggedBackdrop = true;
